@@ -1,0 +1,147 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+
+<script>
+// Scene, Camera, Renderer
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 2000);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Lighting
+const light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(50,100,30);
+scene.add(light);
+
+// Ground
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(2000,2000),
+  new THREE.MeshLambertMaterial({color:0x4caf50})
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+// Road
+const road = new THREE.Mesh(
+  new THREE.BoxGeometry(2000,0.1,20),
+  new THREE.MeshLambertMaterial({color:0x222222})
+);
+road.position.y = 0.05;
+scene.add(road);
+
+// Buildings
+function building(x,z){
+  const h = Math.random()*30+20;
+  const b = new THREE.Mesh(
+    new THREE.BoxGeometry(15,h,15),
+    new THREE.MeshLambertMaterial({color:0x888888})
+  );
+  b.position.set(x,h/2,z);
+  scene.add(b);
+}
+for(let i=0;i<60;i++){
+  building(40,i*40-1200);
+  building(-40,i*40-1200);
+}
+
+// Player (placeholder)
+const player = new THREE.Mesh(
+  new THREE.BoxGeometry(1,2,1),
+  new THREE.MeshLambertMaterial({color:0xff3333})
+);
+player.position.set(0,2,10);
+scene.add(player);
+
+// Car (Black Sports Car)
+const car = new THREE.Mesh(
+  new THREE.BoxGeometry(2,1,5),
+  new THREE.MeshLambertMaterial({color:0x000000})
+);
+car.position.set(0,1,0);
+scene.add(car);
+
+let inCar = false;
+let speed = 0;
+let maxSpeed = 1.0;
+let accel = 0.02;
+let brake = 0.03;
+let turnSpeed = 0.03;
+
+// Controls
+let keys = {};
+document.addEventListener("keydown",(e)=>keys[e.key.toLowerCase()]=true);
+document.addEventListener("keyup",(e)=>keys[e.key.toLowerCase()]=false);
+
+function controlPlayer(){
+  if(keys["w"]) player.translateZ(-0.2);
+  if(keys["s"]) player.translateZ(0.2);
+  if(keys["a"]) player.rotation.y += 0.05;
+  if(keys["d"]) player.rotation.y -= 0.05;
+}
+
+function controlCar(){
+  if(keys["w"]) speed = Math.min(speed + accel, maxSpeed);
+  if(keys["s"]) speed = Math.max(speed - brake, -maxSpeed/2);
+  if(keys["a"]) car.rotation.y += turnSpeed * (speed/maxSpeed);
+  if(keys["d"]) car.rotation.y -= turnSpeed * (speed/maxSpeed);
+
+  car.translateZ(speed);
+
+  // friction
+  speed *= 0.98;
+}
+
+function updateCamera(){
+  if(inCar){
+    const offset = new THREE.Vector3(
+      Math.sin(car.rotation.y)*8,
+      4,
+      Math.cos(car.rotation.y)*8
+    );
+    const camPos = car.position.clone().add(offset);
+    camera.position.lerp(camPos,0.15);
+    camera.lookAt(car.position);
+  } else {
+    const offset = new THREE.Vector3(
+      Math.sin(player.rotation.y)*6,
+      4,
+      Math.cos(player.rotation.y)*6
+    );
+    const camPos = player.position.clone().add(offset);
+    camera.position.lerp(camPos,0.15);
+    camera.lookAt(player.position);
+  }
+}
+
+function handleEnterExit() {
+  if(keys["e"]){
+    const dist = player.position.distanceTo(car.position);
+    if(!inCar && dist < 4){
+      inCar = true;
+      player.visible = false;
+      player.position.copy(car.position);
+    }
+    else if(inCar){
+      inCar = false;
+      player.visible = true;
+      player.position.copy(car.position);
+      player.position.z += 3;
+    }
+    keys["e"] = false; // prevent spam toggle
+  }
+}
+
+function gameLoop(){
+  requestAnimationFrame(gameLoop);
+
+  if(inCar) controlCar();
+  else controlPlayer();
+
+  handleEnterExit();
+  updateCamera();
+
+  renderer.render(scene,camera);
+}
+gameLoop();
+</script>
